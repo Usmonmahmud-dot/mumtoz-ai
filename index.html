@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="royal-night">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mumtoz AI — Arab tili ta’lim platformasi</title>
+  <link rel="icon" href="assets/logo-icon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=8.5" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div class="ambient-bg-layer" aria-hidden="true"></div>
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- LOGIN SCREEN -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="logo-3d-stage" id="login-logo-stage"><img id="login-logo-img" src="assets/logo-horizontal-dark.png" alt="Mumtoz AI" class="login-logo" /></div>
+      <p class="login-subtitle">Arab tili könikmalarini rivojlantiruvçi intellektual platforma</p>
+      <form id="login-form" class="login-form">
+        <input id="login-name-input" type="text" class="input-field" placeholder="Ismingizni kiriting" required maxlength="32" />
+        <button type="submit" class="btn btn-gold" style="width:100%; padding:14px; font-size:15.5px;">
+          Boşlaş
+          <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        </button>
+      </form>
+      <div style="margin-top:22px;">
+        <div class="theme-pills" id="login-theme-pills">
+          <button type="button" class="theme-pill active" data-theme-set="royal-night">
+            <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Tungi
+          </button>
+          <button type="button" class="theme-pill" data-theme-set="alabaster">
+            <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg> Kunduzgi
+          </button>
+          <button type="button" class="theme-pill" data-theme-set="sepia">
+            <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> Sepia
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <div id="main-app" class="app-wrapper hidden">
+    <header class="top-header">
+      <div class="header-left">
+        <div class="profile-chip" onclick="App.openProfileModal()">
+          <div class="profile-avatar" id="hdr-avatar">U</div>
+          <div class="profile-meta">
+            <span class="profile-name" id="hdr-name">Foydalanuvçi</span>
+            <span class="profile-stats">
+              <svg class="ico ico-sm ico-fill" width="12" height="12" style="width:12px;height:12px;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span id="hdr-stars">0</span> &bull; #<span id="hdr-rank">1</span>
+            </span>
+          </div>
+        </div>
+        <div class="streak-chip" title="Kunlik maşq zanjiri">
+          <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+          <span id="hdr-streak">1</span>
+        </div>
+        <div class="theme-pills" id="header-theme-pills">
+          <button type="button" class="theme-pill" data-theme-set="royal-night" title="Tungi rejim">
+            <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button type="button" class="theme-pill" data-theme-set="alabaster" title="Kunduzgi rejim">
+            <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          </button>
+          <button type="button" class="theme-pill" data-theme-set="sepia" title="Sepia rejimi">
+            <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </button>
+        </div>
+        <button class="btn btn-sm" onclick="App.openAiModal()" title="Gemini AI sozlamalari">
+          <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          AI
+        </button>
+      </div>
+
+      <div class="header-brand" onclick="App.navigate('dashboard')">
+        <img id="header-logo-img" src="assets/logo-horizontal-dark.png" alt="Mumtoz AI" />
+      </div>
+    </header>
+    <main id="view-container"></main>
+  </div>
+
+  <!-- PROFILE MODAL -->
+  <div id="profile-modal" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeProfileModal()">
+    <div class="modal-box">
+      <h3 style="font-size:19px; margin-bottom:14px;">Şaxsiy kabinet</h3>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:var(--text-secondary); display:block; margin-bottom:6px;">Ismingiz</label>
+        <input id="edit-name-input" type="text" class="input-field" maxlength="32" />
+      </div>
+      <div id="profile-stats-detail" class="profile-stats-list"></div>
+      <div style="display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-top:18px;">
+        <button class="btn btn-sm btn-danger" onclick="App.logout()">
+          <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Akkountdan çiqiş
+        </button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm" onclick="App.closeProfileModal()">Yopiş</button>
+          <button class="btn btn-gold btn-sm" onclick="App.saveProfileName()">Saqlaş</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI SETTINGS MODAL -->
+  <div id="ai-modal" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeAiModal()">
+    <div class="modal-box" style="max-width:500px;">
+      <h3 style="font-size:19px; margin-bottom:6px;">Gemini AI kalitini ulaş</h3>
+      <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
+        Gapiriş va inşo maşqlarini jonli sun’iy intellekt tekşirişi uçun 1 daqiqada bepul kalit olib ulang:
+      </p>
+
+      <div class="ai-guide-box">
+        <div class="ai-guide-step"><span class="n">1</span><span><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="ai-guide-link">Google AI Studio</a> sahifasiga öting va Google (Gmail) akkauntingiz bilan kiring.</span></div>
+        <div class="ai-guide-step"><span class="n">2</span><span><b>«Create API key»</b> tugmasini bosing (agar loyiha söralsa, <b>«Create API key in new project»</b> ni tanlang).</span></div>
+        <div class="ai-guide-step"><span class="n">3</span><span>Çiqqan <b>AIzaSy...</b> bilan boşlanadigan kodni <b>Copy</b> qilib nusxalang.</span></div>
+        <div class="ai-guide-step"><span class="n">4</span><span>Pastdagi katakka joylab, <b>«Saqlaş»</b> tugmasini bosing — kalit faqat öz qurilmangizda saqlanadi va darhol işlay boşlaydi.</span></div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label style="font-size:13px; color:var(--text-secondary); display:block; margin-bottom:6px;">Gemini API kaliti</label>
+        <input id="ai-key-input" type="password" class="input-field" placeholder="AIzaSy..." />
+      </div>
+      <div id="ai-status-msg" style="font-size:12.5px; color:var(--gold); margin-bottom:14px;"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+        <button class="btn btn-sm" onclick="App.clearAiKey()">Öçiriş</button>
+        <button class="btn btn-sm" onclick="App.closeAiModal()">Yopiş</button>
+        <button class="btn btn-gold btn-sm" onclick="App.saveAiKey()">Saqlaş</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORDLE HELP MODAL -->
+  <div id="wordle-help-modal" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeWordleHelp()">
+    <div class="modal-box">
+      <h3 style="font-size:19px; margin-bottom:10px;">«كلمة اليوم» qanday öynaladi?</h3>
+      <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:14px;">
+        Har kuni bitta yangi <b>5 harfli</b> arabça söz beriladi. Uni uzoği <b>6 ta urinişda</b> topişingiz kerak. Kompyuterda arabça klaviaturadan ham yozişingiz mumkin.
+      </p>
+      <div style="margin-bottom:12px;">
+        <div class="demo-row">
+          <div class="demo-cell correct">م</div><div class="demo-cell">د</div><div class="demo-cell">ر</div><div class="demo-cell">س</div><div class="demo-cell">ة</div>
+        </div>
+        <p style="font-size:13px;"><b>Yaşil:</b> <span class="ar" style="font-size:18px;">م</span> harfi sözda bor va ayni öz joyida turibdi.</p>
+      </div>
+      <div style="margin-bottom:12px;">
+        <div class="demo-row">
+          <div class="demo-cell">ك</div><div class="demo-cell present">ت</div><div class="demo-cell">ا</div><div class="demo-cell">ب</div><div class="demo-cell">ة</div>
+        </div>
+        <p style="font-size:13px;"><b>Oltin:</b> <span class="ar" style="font-size:18px;">ت</span> harfi sözda bor, lekin örni boşqa.</p>
+      </div>
+      <div style="margin-bottom:16px;">
+        <div class="demo-row">
+          <div class="demo-cell">س</div><div class="demo-cell">ف</div><div class="demo-cell absent">ي</div><div class="demo-cell">ن</div><div class="demo-cell">ة</div>
+        </div>
+        <p style="font-size:13px;"><b>Kulrang:</b> <span class="ar" style="font-size:18px;">ي</span> harfi bu sözda umuman yöq.</p>
+      </div>
+      <div style="text-align:right;">
+        <button class="btn btn-gold btn-sm" onclick="App.closeWordleHelp()">Tuşunarli</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABOUT ARABIC LANGUAGE MODAL -->
+  <div id="arabic-info-modal" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeArabicModal()">
+    <div class="modal-box" style="max-width:560px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:20px; font-weight:800;">Arab tili haqida</h3>
+        <span class="ar" style="font-size:24px; color:var(--gold); font-weight:700;">اللُّغَةُ الْعَرَبِيَّةُ</span>
+      </div>
+      <div class="article-body">
+        <p><b>Arab tili</b> — insoniyat tarixidagi eng boy, eng mantiqiy va eng fasohatli tillardan biridir. U somiy tillar oilasiga mansub bölib, bugungi kunda 20 dan ortiq davlatda rasmiy til sifatida qöllaniladi va BMTning 6 ta rasmiy tilidan biri hisoblanadi.</p>
+        <p><b>Noyob özak tizimi:</b> Arab tilining eng hayratlanarli jihati — uç harfli özak (masalan, <span class="ar" style="font-size:20px; color:var(--gold);">ك ت ب</span>) asosida qat’iy sarf qoliplari yordamida önlab va yuzlab yangi ma’nodagi sözlar yasaladi. Şu bois arab tilini örganuvçi bitta özakni biliş orqali butun bir ma’no oilasini anglay oladi.</p>
+        <p><b>Ilm-fan va madaniyat tili:</b> Asrlar davomida matematika, tibbiyot, astronomiya, falsafa va adabiyotning jahon tili bölib xizmat qilgan. Buyuk vatandoşlarimiz — Xorazmiy, Ibn Sino, Beruniy va Zamaxşariy ham özlarining ölmas şoh asarlarini aynan arab tilida bitganlar.</p>
+        <p><b>Baloğat va şe’riyat ummoni:</b> Hofiz Ibrohim ta’biri bilan aytganda, arab tili tubida son-sanoqsiz durlar yotgan ulkan ummondir. Uni çuqur örganiş nafaqat yangi til egallaş, balki boy ma’naviy meros va yuksak tafakkur olamiga eşik oçiş demakdir.</p>
+      </div>
+      <div style="text-align:right; margin-top:18px;">
+        <button class="btn btn-gold btn-sm" onclick="App.closeArabicModal()">Yopiş</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHOLAR DETAIL MODAL -->
+  <div id="scholar-modal" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeScholarModal()">
+    <div class="modal-box" style="max-width:540px;">
+      <div id="scholar-modal-body"></div>
+      <div style="text-align:right; margin-top:18px;">
+        <button class="btn btn-gold btn-sm" onclick="App.closeScholarModal()">Yopiş</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOUNDER PROFILE MODAL -->
+  <div id="founder-modal" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeFounderModal()">
+    <div class="modal-box founder-modal-box">
+      <div class="founder-avatar-wrap">
+        <img src="assets/founder-usmon.jpg" alt="Usmon Mahmud" />
+      </div>
+      <h3 style="font-size:22px; font-weight:800; margin-bottom:4px;">Usmon Mahmud</h3>
+      <p style="font-size:13px; color:var(--gold); font-weight:700; margin-bottom:14px;">Mumtoz AI platformasi asosçisi</p>
+
+      <div class="founder-badges">
+        <span class="founder-badge">Arab tili AT-TANAL C2</span>
+        <span class="founder-badge">Arab tili CEFR C1</span>
+      </div>
+
+      <div class="founder-bio-list">
+        <div class="founder-bio-item">
+          <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Oliy ma’lumotli filolog</span>
+        </div>
+        <div class="founder-bio-item">
+          <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Oriental universiteti va AWWAL öquv markazi arab tili öqituvçisi</span>
+        </div>
+        <div class="founder-bio-item">
+          <svg class="ico ico-sm" width="15" height="15" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Bir neça kitoblar tarjimoni</span>
+        </div>
+      </div>
+
+      <div style="margin-top:18px;">
+        <button class="btn btn-gold" style="width:100%;" onclick="App.closeFounderModal()">Yopiş</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REUSABLE STUDIO DIALOG MODAL -->
+  <div id="app-dialog-modal" class="modal-backdrop hidden" onclick="if(event.target===this) App.closeDialog()">
+    <div class="modal-box" style="text-align:center; max-width:400px;">
+      <div id="dlg-icon" class="dialog-icon"></div>
+      <h3 id="dlg-title" style="font-size:21px; font-weight:800; margin-bottom:6px;"></h3>
+      <p id="dlg-subtitle" style="font-size:13.5px; color:var(--text-secondary); margin-bottom:16px;"></p>
+      <div id="dlg-stats" class="dialog-stats"></div>
+      <div style="margin-top:18px;">
+        <button id="dlg-btn" class="btn btn-gold" style="width:100%;" onclick="App.closeDialog()">Davom etiş</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DATA MODULES -->
+  <script src="js/data-proverbs.js?v=8.5"></script>
+  <script src="js/data-speaking.js?v=8.5"></script>
+  <script src="js/data-essays.js?v=8.5"></script>
+  <script src="js/data-grammar.js?v=8.5"></script>
+  <script src="js/data-games.js?v=8.5"></script>
+  <script src="js/data-scholars.js?v=8.5"></script>
+  <script src="js/data-countries.js?v=8.5"></script>
+  <!-- CORE APP -->
+  <script src="js/app.js?v=8.5"></script>
+</body>
+</html>

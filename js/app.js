@@ -686,9 +686,9 @@ const App = {
           <div class="bento-body">
             <div>
               <h3>Arab tili öyinlari</h3>
-              <p>«كلمة اليوم» (kunlik 1 söz) va «رتّب الكلمة» — 158 ta sözli interaktiv luğat öyinlari.</p>
+              <p>«كلمة اليوم», «رتّب الكلمة» va «طابق الكلمات» — 158+ sözli 3 ta interaktiv luğat öyini.</p>
             </div>
-            <div class="bento-footer"><span>2 ta öyin • Reyting</span><span>Öynaş →</span></div>
+            <div class="bento-footer"><span>3 ta öyin • Reyting</span><span>Öynaş →</span></div>
           </div>
         </div>
       </section>
@@ -1205,7 +1205,31 @@ const App = {
     const lvl = window.SPEAKING_DATA[this.spState.level];
     const q = lvl.questions[this.spState.qIdx % lvl.questions.length];
 
-    const prompt = `You are an expert CEFR/At-Tanal Arabic speaking examiner. Evaluate the student's Arabic response to the question "${q.ar}" at level ${lvl.code}. Return ONLY valid JSON with keys: overall (number 1-10), pronunciation (0-100), grammar (0-100), vocabulary (0-100), content (0-100), transcript (Arabic string of what student said), ideal (vocalized Arabic ideal answer for ${lvl.code}), tips (array of 2-3 short Uzbek advice strings).`;
+    const prompt = `You are a strict, fair, and professional CEFR & At-Tanal Arabic speaking examiner.
+Question (${lvl.code}): "${q.ar}"
+Evaluate the student's Arabic audio or text response honestly and accurately.
+SCORING RULES:
+- If the audio is silent, off-topic, in a non-Arabic language, or nonsensical: give overall 1.0 to 3.0 and explain clearly in Uzbek.
+- If very short or heavily broken Arabic: give 3.5 to 5.5.
+- If understandable with some grammar/pronunciation mistakes: give 6.0 to 7.5.
+- If fluent, accurate, well-structured, and appropriate for ${lvl.code}: give 8.0 to 10.0.
+Identify specific grammar, pronunciation, or word-choice mistakes the student made and provide the exact corrected Arabic form with a brief Uzbek explanation.
+Return ONLY valid JSON with these exact keys:
+{
+  "overall": number (1.0 to 10.0, one decimal),
+  "cefrLevel": string ("A1" | "A2" | "B1" | "B2" | "C1"),
+  "pronunciation": number (0-100),
+  "grammar": number (0-100),
+  "vocabulary": number (0-100),
+  "content": number (0-100),
+  "summaryUz": string (2-3 clear sentences in Uzbek summarizing strengths and main areas to improve),
+  "transcript": string (exact Arabic transcription of what the student said),
+  "mistakes": [
+    { "wrong": "student's incorrect Arabic phrase", "right": "corrected vocalized Arabic phrase", "reasonUz": "short clear Uzbek explanation" }
+  ],
+  "ideal": string (well-structured, fully vocalized Arabic ideal answer tailored to ${lvl.code}),
+  "tips": [string, string, string] (2-3 practical Uzbek improvement tips)
+}`;
     const parts = [{ text: prompt }];
     if (base64Audio) { const cleanMime = (this.recordedMime || "audio/webm").split(";")[0].trim() || "audio/webm"; parts.push({ inlineData: { mimeType: cleanMime, data: base64Audio } }); }
     else if (this.spState.transcript) parts.push({ text: "Student answer: " + this.spState.transcript });
@@ -1216,11 +1240,14 @@ const App = {
     if (!result) {
       result = {
         overall: 8.4,
+        cefrLevel: lvl.code,
         pronunciation: 85,
         grammar: 80,
         vocabulary: 84,
         content: 86,
+        summaryUz: "Demo rejim: jonli tahlil uçun AI kalitingizni ulang.",
         transcript: this.spState.transcript || "Javob qabul qilindi.",
+        mistakes: [],
         ideal: "أَعْتَقِدُ أَنَّ هَذَا الْمَوْضُوعَ مُهِمٌّ جِدًّا فِي حَيَاتِنَا الْيَوْمِيَّةِ، وَمِنْ أَهَمِّ جَوَانِبِهِ أَنَّهُ يُسَاعِدُ عَلَى التَّطَوُّرِ وَالْمَعْرِفَةِ.",
         tips: [
           "Jumlalarni boğlaşda «بِالْإِضَافَةِ إِلَى ذَلِكَ» va «عَلَى سَبِيلِ الْمِثَالِ» iboralaridan foydalaning.",
@@ -1233,15 +1260,21 @@ const App = {
       this.state.speakingDone[lvl.code].push(this.spState.qIdx);
     }
     this.state.stats.speaking++;
-    this.addStars(5);
+    const spStars = Number(result.overall) >= 7 ? 7 : Number(result.overall) >= 5 ? 5 : 3;
+    this.addStars(spStars);
 
     const safeIdeal = (result.ideal || "").replace(/'/g, "\\'");
+    const spMistakes = Array.isArray(result.mistakes) ? result.mistakes : [];
+    const spScoreColor = Number(result.overall) >= 7 ? "var(--emerald)" : Number(result.overall) >= 5 ? "var(--gold)" : "#f87171";
 
     if (fb) {
       fb.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-          <b style="color:var(--emerald); font-size:17px;">CEFR / At-Tanal bahosi: ${result.overall} / 10</b>
-          <span class="fb-gold">+5 ${ICONS.star} yulduzça</span>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <b style="color:${spScoreColor}; font-size:18px;">CEFR / At-Tanal bahosi: ${result.overall} / 10</b>
+            ${result.cefrLevel ? `<span style="background:var(--amber-bg); color:var(--gold); border:1px solid var(--gold); padding:2px 9px; border-radius:999px; font-size:12px; font-weight:800;">Daraja: ${result.cefrLevel}</span>` : ""}
+          </div>
+          <span class="fb-gold">+${spStars} ${ICONS.star} yulduzça</span>
         </div>
 
         ${this.lastAudioUrl ? `
@@ -1258,6 +1291,8 @@ const App = {
           ? `<div style="font-size:12.5px; color:#f87171; background:rgba(248,113,113,0.1); border:1px solid rgba(248,113,113,0.3); padding:8px 12px; border-radius:10px; margin-bottom:10px;"><b>AI xatosi:</b> ${this.lastAiError} <button class="btn btn-sm" style="min-height:26px; padding:2px 8px; font-size:11.5px; margin-left:6px;" onclick="App.openAiModal()">Kalitni tekşiriş</button></div>`
           : `<div style="font-size:12px; color:var(--gold); margin-bottom:10px; display:flex; align-items:center; gap:6px;">${ICONS.info} Jonli AI baholaş uçun <button class="btn btn-sm btn-gold" style="min-height:28px; padding:3px 10px; font-size:12px; margin:0 4px;" onclick="App.openAiModal()">AI kalitini ulaş</button> tugmasini bosing.</div>`) : ""}
 
+        ${result.summaryUz ? `<p style="font-size:14px; color:var(--text-primary); line-height:1.65; margin-bottom:12px; padding:10px 14px; background:var(--bg-card); border-radius:12px; border-left:3px solid ${spScoreColor};">${result.summaryUz}</p>` : ""}
+
         <div class="rubric-grid">
           <div class="rubric-item"><div class="rubric-head"><span>Talaffuz va ravonlik</span><span>${result.pronunciation}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${result.pronunciation}%"></div></div></div>
           <div class="rubric-item"><div class="rubric-head"><span>Grammatika (Nahv-Sarf)</span><span>${result.grammar}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${result.grammar}%"></div></div></div>
@@ -1265,10 +1300,26 @@ const App = {
           <div class="rubric-item"><div class="rubric-head"><span>Mavzuni yoritiş</span><span>${result.content}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${result.content}%"></div></div></div>
         </div>
 
-        <div style="margin-bottom:10px;">
+        <div style="margin-bottom:12px;">
           <div style="font-size:12px; color:var(--text-secondary); margin-bottom:4px;">Sizning javobingiz:</div>
           <div class="ar" style="font-size:20px; padding:10px 14px; background:var(--bg-card); border-radius:12px;">${result.transcript}</div>
         </div>
+
+        ${!isDemo ? `
+          <div style="margin-bottom:12px;">
+            <div style="font-size:12.5px; font-weight:800; color:var(--gold); margin-bottom:6px;">XATOLAR TAHLILI VA TÖĞRI VARIANTLAR</div>
+            ${spMistakes.length ? spMistakes.map((m) => `
+              <div style="padding:10px 12px; border-radius:12px; background:var(--bg-card); border:1px solid var(--border-subtle); margin-bottom:8px;">
+                <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; direction:rtl; margin-bottom:4px;">
+                  <span class="ar" style="font-size:19px; color:#f87171; text-decoration:line-through;">${m.wrong || ""}</span>
+                  <span style="color:var(--text-muted); font-weight:800;">←</span>
+                  <span class="ar" style="font-size:20px; color:var(--emerald); font-weight:700;">${m.right || ""}</span>
+                </div>
+                <div style="font-size:13px; color:var(--text-secondary);">${m.reasonUz || ""}</div>
+              </div>
+            `).join("") : `<div style="font-size:13.5px; color:var(--emerald); padding:8px 12px; background:var(--emerald-bg); border-radius:10px;">Jiddiy grammatik yoki uslubiy xato aniqlanmadi.</div>`}
+          </div>
+        ` : ""}
 
         <div style="margin-bottom:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
@@ -1477,7 +1528,31 @@ const App = {
     let aiRes = null;
     if (words > 3) {
       const topicTxt = this.wrState.manualMode ? (document.getElementById("wr-manual-topic")?.value || "Arabça inşo") : (this.wrState.currentTopic?.ar || "");
-      const prompt = `You are an expert Arabic writing examiner. Grade this Arabic essay on "${topicTxt}" (target ${target} words). Student essay: "${txt}". Return ONLY valid JSON: { "score": "8.5 / 10", "summaryUz": "short Uzbek evaluation", "correctedAr": "improved vocalized Arabic version", "tipsUz": ["tip 1", "tip 2"] }`;
+      const prompt = `You are a strict, fair, and professional CEFR & At-Tanal Arabic writing examiner.
+Topic: "${topicTxt}" (Target length: ${target} words; student wrote: ${words} words).
+Student essay: "${txt}"
+
+SCORING RULES:
+- If gibberish, off-topic, copied templates without real content, or non-Arabic: give overall 1.0 to 3.5 and state the reason honestly in Uzbek.
+- If too short (<60% of target) or major grammar/spelling errors: give 4.0 to 6.0.
+- If clear, on-topic, with minor grammar/style issues: give 6.5 to 8.0.
+- If rich vocabulary, accurate nahv-sarf, strong structure (intro/body/conclusion), and meets target length: give 8.5 to 10.0.
+Find exact mistakes in the student's text (grammar, spelling, word choice) and show the corrected Arabic version with a brief Uzbek explanation.
+Return ONLY valid JSON with these exact keys:
+{
+  "overall": number (1.0 to 10.0, one decimal),
+  "cefrLevel": string ("A1" | "A2" | "B1" | "B2" | "C1"),
+  "grammar": number (0-100),
+  "spelling": number (0-100),
+  "vocabulary": number (0-100),
+  "structure": number (0-100),
+  "summaryUz": string (2-3 clear sentences in Uzbek evaluating the essay honestly),
+  "mistakes": [
+    { "wrong": "incorrect Arabic phrase from essay", "right": "corrected vocalized Arabic phrase", "reasonUz": "short Uzbek explanation" }
+  ],
+  "correctedAr": string (fully vocalized, polished Arabic version of the essay on this topic),
+  "tipsUz": [string, string, string] (2-3 practical Uzbek improvement tips)
+}`;
       aiRes = await this.callGeminiJSON([{ text: prompt }]);
     }
 
@@ -1485,21 +1560,53 @@ const App = {
       this.state.usedEssays.push(this.wrState.currentTopic.id);
     }
     this.state.stats.essays++;
-    const earned = words >= target * 0.7 ? 10 : 5;
+    const numScore = aiRes?.overall !== undefined ? Number(aiRes.overall) : (words >= target ? 9.0 : words >= target * 0.6 ? 7.5 : 5.5);
+    const earned = numScore >= 7 ? 10 : numScore >= 5 ? 6 : 3;
     this.addStars(earned);
 
-    const score = aiRes?.score || (words >= target ? "9.0 / 10" : words >= target * 0.6 ? "7.5 / 10" : "5.5 / 10");
+    const scoreLabel = `${numScore.toFixed(1)} / 10`;
+    const wrScoreColor = numScore >= 7 ? "var(--emerald)" : numScore >= 5 ? "var(--gold)" : "#f87171";
+    const wrMistakes = Array.isArray(aiRes?.mistakes) ? aiRes.mistakes : [];
+
     if (fb) {
       fb.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <b style="color:var(--emerald); font-size:16px;">AI Inşo tahlili: ${score}</b>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <b style="color:${wrScoreColor}; font-size:17px;">AI Inşo tahlili: ${scoreLabel}</b>
+            ${aiRes?.cefrLevel ? `<span style="background:var(--amber-bg); color:var(--gold); border:1px solid var(--gold); padding:2px 9px; border-radius:999px; font-size:12px; font-weight:800;">Daraja: ${aiRes.cefrLevel}</span>` : ""}
+          </div>
           <span class="fb-gold">+${earned} ${ICONS.star} • ${this.formatTime(spent)} • ${words}/${target} söz</span>
         </div>
         ${aiRes ? `
-          <p style="font-size:14px; margin-bottom:10px;">${aiRes.summaryUz}</p>
+          <p style="font-size:14px; color:var(--text-primary); line-height:1.65; margin-bottom:12px; padding:10px 14px; background:var(--bg-card); border-radius:12px; border-left:3px solid ${wrScoreColor};">${aiRes.summaryUz || ""}</p>
+
+          <div class="rubric-grid">
+            <div class="rubric-item"><div class="rubric-head"><span>Grammatika (Nahv-Sarf)</span><span>${aiRes.grammar ?? 75}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${aiRes.grammar ?? 75}%"></div></div></div>
+            <div class="rubric-item"><div class="rubric-head"><span>Imlo va tiniş belgilari</span><span>${aiRes.spelling ?? 80}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${aiRes.spelling ?? 80}%"></div></div></div>
+            <div class="rubric-item"><div class="rubric-head"><span>Luğat va uslub</span><span>${aiRes.vocabulary ?? 75}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${aiRes.vocabulary ?? 75}%"></div></div></div>
+            <div class="rubric-item"><div class="rubric-head"><span>Mavzu va tuzilma</span><span>${aiRes.structure ?? 75}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${aiRes.structure ?? 75}%"></div></div></div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-size:12.5px; font-weight:800; color:var(--gold); margin-bottom:6px;">XATOLAR TAHLILI VA TÖĞRI VARIANTLAR</div>
+            ${wrMistakes.length ? wrMistakes.map((m) => `
+              <div style="padding:10px 12px; border-radius:12px; background:var(--bg-card); border:1px solid var(--border-subtle); margin-bottom:8px;">
+                <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; direction:rtl; margin-bottom:4px;">
+                  <span class="ar" style="font-size:19px; color:#f87171; text-decoration:line-through;">${m.wrong || ""}</span>
+                  <span style="color:var(--text-muted); font-weight:800;">←</span>
+                  <span class="ar" style="font-size:20px; color:var(--emerald); font-weight:700;">${m.right || ""}</span>
+                </div>
+                <div style="font-size:13px; color:var(--text-secondary);">${m.reasonUz || ""}</div>
+              </div>
+            `).join("") : `<div style="font-size:13.5px; color:var(--emerald); padding:8px 12px; background:var(--emerald-bg); border-radius:10px;">Jiddiy imlo yoki grammatik xato aniqlanmadi.</div>`}
+          </div>
+
           <div style="font-size:12px; color:var(--emerald); font-weight:700; margin-bottom:4px;">Yaxşilangan namuna:</div>
-          <div class="ar" style="font-size:21px; padding:10px 14px; background:var(--emerald-bg); border-radius:12px; margin-bottom:10px;">${aiRes.correctedAr}</div>
-          <ul style="margin-left:18px; font-size:13.5px; color:var(--text-secondary);">${(aiRes.tipsUz || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+          <div class="ar" style="font-size:21px; padding:10px 14px; background:var(--emerald-bg); border-radius:12px; margin-bottom:10px;">${aiRes.correctedAr || ""}</div>
+          <div style="font-size:13.5px; color:var(--text-secondary);">
+            <b>Tavsiyalar:</b>
+            <ul style="margin-left:18px; margin-top:4px;">${(aiRes.tipsUz || []).map((x) => `<li>${x}</li>`).join("")}</ul>
+          </div>
         ` : `
           <p style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
             <b>Hajm:</b> ${words} ta söz yozildi (me’yor: ${target} söz).<br/>
@@ -2016,11 +2123,13 @@ const App = {
       <div class="tabs-row">
         <button class="tab-btn ${activeTab === "wordle" ? "active" : ""}" onclick="App.navigate('games', 'wordle')">${ICONS.grid} كلمة اليوم (Söztop)</button>
         <button class="tab-btn ${activeTab === "scramble" ? "active" : ""}" onclick="App.navigate('games', 'scramble')">${ICONS.shuffle} رتّب الكلمة</button>
+        <button class="tab-btn ${activeTab === "match" ? "active" : ""}" onclick="App.navigate('games', 'match')">${ICONS.zap} طابق الكلمات (Juftini top)</button>
       </div>
       <div id="game-stage"></div>
     `;
     if (activeTab === "wordle") this.initWordle();
-    else this.initScramble();
+    else if (activeTab === "scramble") this.initScramble();
+    else this.initMatchGame();
   },
 
   /* --- GAME 1: كلمة اليوم (EXACT CLASSIC WORDLE + PHYSICAL KEYBOARD) --- */
@@ -2323,6 +2432,159 @@ const App = {
     const neededChar = this.scState.wordObj.w[nextPos];
     const tileIdx = this.scState.tiles.findIndex((t) => !t.used && t.ch === neededChar);
     if (tileIdx >= 0) this.pickScTile(tileIdx);
+  },
+
+  /* --- GAME 3: طابق الكلمات (JUFTINI TOP — ARABCHA-O'ZBEKCHA MOSLASH) --- */
+  mtState: { pairs: [], arList: [], uzList: [], selAr: null, selUz: null, matched: [], wrongPair: null, combo: 0, mistakes: 0, round: 1, done: false },
+
+  initMatchGame(nextRound = false) {
+    this.clearTimers();
+    const pool = [...(window.SCRAMBLE_WORDS || []), ...(window.WORDLE_WORDS || [])];
+    const seen = new Set();
+    const unique = [];
+    for (const item of pool) {
+      if (item && item.v && item.uz && !seen.has(item.w)) {
+        seen.add(item.w);
+        unique.push(item);
+      }
+    }
+    for (let i = unique.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [unique[i], unique[j]] = [unique[j], unique[i]];
+    }
+    const picked = unique.slice(0, 6).map((x, idx) => ({ id: idx, ar: x.v, uz: x.uz }));
+    const shuffleArr = (arr) => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+    this.mtState = {
+      pairs: picked,
+      arList: shuffleArr(picked),
+      uzList: shuffleArr(picked),
+      selAr: null,
+      selUz: null,
+      matched: [],
+      wrongPair: null,
+      combo: 0,
+      mistakes: 0,
+      round: nextRound ? (this.mtState.round || 1) + 1 : 1,
+      done: false
+    };
+    this.drawMatchGame();
+  },
+
+  drawMatchGame() {
+    const stage = document.getElementById("game-stage");
+    if (!stage) return;
+    const st = this.mtState;
+
+    const btnStyle = (isMatched, isSelected, isWrong) => {
+      if (isMatched) return "background:var(--emerald-bg); border:1.5px solid var(--emerald); color:var(--emerald); opacity:0.65; cursor:default;";
+      if (isWrong) return "background:rgba(248,113,113,0.18); border:1.5px solid #f87171; color:#f87171;";
+      if (isSelected) return "background:var(--amber-bg); border:1.5px solid var(--gold); color:var(--gold); transform:scale(1.02);";
+      return "background:var(--bg-input); border:1.5px solid var(--border-subtle); color:var(--text-primary);";
+    };
+
+    stage.innerHTML = `
+      <div class="card-box" style="text-align:center;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <span class="ar" style="font-size:26px; font-weight:700; color:var(--gold);">طابق الكلمات</span>
+          <div style="display:flex; gap:8px; align-items:center; font-size:13px; font-weight:700;">
+            <span style="color:var(--gold);">Raund #${st.round}</span>
+            <span style="color:var(--emerald);">${st.matched.length} / ${st.pairs.length}</span>
+            ${st.combo >= 2 ? `<span style="background:var(--amber-bg); color:var(--gold); padding:2px 8px; border-radius:999px;">🔥 ${st.combo}x</span>` : ""}
+          </div>
+        </div>
+        <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:16px;">Har bir arabça sözni uning töğri özbekça tarjimasi bilan juftlang.</p>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; max-width:560px; margin:0 auto 16px;">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${st.arList.map((item) => {
+              const isM = st.matched.includes(item.id);
+              const isS = st.selAr === item.id;
+              const isW = st.wrongPair && st.wrongPair.ar === item.id;
+              return `<button type="button" ${isM ? "disabled" : ""} onclick="App.selectMatchAr(${item.id})"
+                class="ar" style="padding:12px 10px; border-radius:14px; font-size:24px; font-weight:700; transition:all 0.18s; cursor:pointer; ${btnStyle(isM, isS, isW)}">
+                ${item.ar}
+              </button>`;
+            }).join("")}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${st.uzList.map((item) => {
+              const isM = st.matched.includes(item.id);
+              const isS = st.selUz === item.id;
+              const isW = st.wrongPair && st.wrongPair.uz === item.id;
+              return `<button type="button" ${isM ? "disabled" : ""} onclick="App.selectMatchUz(${item.id})"
+                style="padding:12px 10px; border-radius:14px; font-size:14.5px; font-weight:700; min-height:54px; transition:all 0.18s; cursor:pointer; ${btnStyle(isM, isS, isW)}">
+                ${item.uz}
+              </button>`;
+            }).join("")}
+          </div>
+        </div>
+
+        ${st.done ? `
+          <div style="margin:12px auto; max-width:380px; padding:16px; border-radius:16px; background:var(--emerald-bg); border:1px solid var(--emerald);">
+            <div style="font-weight:800; color:var(--emerald); font-size:16px; margin-bottom:4px;">${ICONS.checkCircle} Barakalla! Barcha juftliklar topildi</div>
+            <div style="font-size:13.5px; color:var(--text-secondary); margin-bottom:10px;">Xatolar: <b>${st.mistakes}</b> • Mukofot: <b style="color:var(--gold);">+${st.mistakes === 0 ? 6 : 4} yulduzça</b></div>
+            <button class="btn btn-gold btn-sm" onclick="App.initMatchGame(true)">Keyingi raund →</button>
+          </div>
+        ` : `
+          <button class="btn btn-sm" onclick="App.initMatchGame(false)">${ICONS.refresh} Yangi sözlar</button>
+        `}
+      </div>
+    `;
+  },
+
+  selectMatchAr(id) {
+    if (this.mtState.done || this.mtState.matched.includes(id)) return;
+    this.mtState.selAr = id;
+    this.mtState.wrongPair = null;
+    this.checkMatchPair();
+  },
+
+  selectMatchUz(id) {
+    if (this.mtState.done || this.mtState.matched.includes(id)) return;
+    this.mtState.selUz = id;
+    this.mtState.wrongPair = null;
+    this.checkMatchPair();
+  },
+
+  checkMatchPair() {
+    const st = this.mtState;
+    if (st.selAr !== null && st.selUz !== null) {
+      if (st.selAr === st.selUz) {
+        st.matched.push(st.selAr);
+        st.combo++;
+        st.selAr = null;
+        st.selUz = null;
+        if (st.matched.length === st.pairs.length) {
+          st.done = true;
+          this.state.stats.scrambleWon = (this.state.stats.scrambleWon || 0) + 1;
+          this.addStars(st.mistakes === 0 ? 6 : 4);
+          this.launchConfetti();
+        }
+        this.drawMatchGame();
+      } else {
+        st.mistakes++;
+        st.combo = 0;
+        st.wrongPair = { ar: st.selAr, uz: st.selUz };
+        st.selAr = null;
+        st.selUz = null;
+        this.drawMatchGame();
+        setTimeout(() => {
+          if (this.mtState.wrongPair) {
+            this.mtState.wrongPair = null;
+            this.drawMatchGame();
+          }
+        }, 650);
+      }
+    } else {
+      this.drawMatchGame();
+    }
   }
 };
 

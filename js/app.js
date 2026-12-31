@@ -488,16 +488,26 @@ const App = {
     return null;
   },
 
+  async fetchWithTimeout(url, options, timeoutMs = 20000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+
   async callGeminiJSON(parts) {
     this.lastAiError = "";
     const apiKey = (this.getAiKey() || "").trim();
 
     // 1. Foydalanuvchining o'z API kaliti bo'lsa — to'g'ridan-to'g'ri Google Gemini API'ga yuborish
     if (apiKey) {
-      const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
+      const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
       for (const model of models) {
         try {
-          const res = await fetch(
+          const res = await this.fetchWithTimeout(
             `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
             {
               method: "POST",
@@ -506,14 +516,14 @@ const App = {
                 contents: [{ parts }],
                 generationConfig: { responseMimeType: "application/json" }
               })
-            }
+            },
+            20000
           );
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
             const msg = data?.error?.message || `HTTP ${res.status}`;
-            this.lastAiError = msg;
+            this.lastAiError = `${model}: ${msg}`;
             if (res.status === 400 || res.status === 401 || res.status === 403) {
-              // Kalit noto'g'ri yoki bloklangan bo'lsa keyingi modelga o'tish foydasiz
               if (/API key|permission|invalid|expired/i.test(msg)) break;
             }
             continue;
@@ -524,9 +534,13 @@ const App = {
             this.lastAiError = "";
             return parsed;
           }
-          this.lastAiError = "AI javobi kutilgan formatda kelmadi.";
+          this.lastAiError = `${model}: AI javobi kutilgan formatda kelmadi.`;
         } catch (e) {
-          this.lastAiError = "Tarmoq xatosi (internet yoki VPN tekshiring).";
+          if (e && e.name === "AbortError") {
+            this.lastAiError = `${model}: So'rov vaqti tugadi (20 soniya). Internet yoki VPN'ni tekshiring.`;
+          } else {
+            this.lastAiError = `${model}: Tarmoq xatosi (internet yoki VPN tekshiring).`;
+          }
         }
       }
       return null;
@@ -535,11 +549,11 @@ const App = {
     // 2. Foydalanuvchi kaliti bo'lmasa — server proksi orqali urinib ko'rish (agar sozlangan bo'lsa)
     if (location.protocol === "http:" || location.protocol === "https:") {
       try {
-        const res = await fetch("/api/gemini", {
+        const res = await this.fetchWithTimeout("/api/gemini", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ parts, generationConfig: { responseMimeType: "application/json" } })
-        });
+        }, 15000);
         if (res.ok) {
           const data = await res.json();
           const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;

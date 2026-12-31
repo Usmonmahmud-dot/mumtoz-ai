@@ -494,7 +494,7 @@ const App = {
 
     // 1. Foydalanuvchining o'z API kaliti bo'lsa — to'g'ridan-to'g'ri Google Gemini API'ga yuborish
     if (apiKey) {
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
       for (const model of models) {
         try {
           const res = await fetch(

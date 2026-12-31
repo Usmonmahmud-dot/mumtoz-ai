@@ -82,6 +82,7 @@ const App = {
   recordedMime: "audio/webm",
   lastAudioUrl: null,
   dialogOnClose: null,
+  lastAiError: "",
 
   init() {
     if (window.Telegram && window.Telegram.WebApp) {
@@ -474,8 +475,64 @@ const App = {
     document.getElementById("ai-status-msg").textContent = "Kalit öçirildi.";
   },
 
+  parseAiJsonSafe(txt) {
+    if (!txt || typeof txt !== "string") return null;
+    let cleaned = txt.trim();
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    try { return JSON.parse(cleaned); } catch (e) {}
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      try { return JSON.parse(cleaned.slice(start, end + 1)); } catch (e) {}
+    }
+    return null;
+  },
+
   async callGeminiJSON(parts) {
-    // 1. Try secure Vercel / server proxy first when hosted over HTTP(S)
+    this.lastAiError = "";
+    const apiKey = (this.getAiKey() || "").trim();
+
+    // 1. Foydalanuvchining o'z API kaliti bo'lsa — to'g'ridan-to'g'ri Google Gemini API'ga yuborish
+    if (apiKey) {
+      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      for (const model of models) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts }],
+                generationConfig: { responseMimeType: "application/json" }
+              })
+            }
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = data?.error?.message || `HTTP ${res.status}`;
+            this.lastAiError = msg;
+            if (res.status === 400 || res.status === 401 || res.status === 403) {
+              // Kalit noto'g'ri yoki bloklangan bo'lsa keyingi modelga o'tish foydasiz
+              if (/API key|permission|invalid|expired/i.test(msg)) break;
+            }
+            continue;
+          }
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const parsed = this.parseAiJsonSafe(txt);
+          if (parsed) {
+            this.lastAiError = "";
+            return parsed;
+          }
+          this.lastAiError = "AI javobi kutilgan formatda kelmadi.";
+        } catch (e) {
+          this.lastAiError = "Tarmoq xatosi (internet yoki VPN tekshiring).";
+        }
+      }
+      return null;
+    }
+
+    // 2. Foydalanuvchi kaliti bo'lmasa — server proksi orqali urinib ko'rish (agar sozlangan bo'lsa)
     if (location.protocol === "http:" || location.protocol === "https:") {
       try {
         const res = await fetch("/api/gemini", {
@@ -486,23 +543,12 @@ const App = {
         if (res.ok) {
           const data = await res.json();
           const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (txt) return JSON.parse(txt);
+          const parsed = this.parseAiJsonSafe(txt);
+          if (parsed) return parsed;
         }
       } catch (e) {}
     }
-    // 2. Fallback to user's saved local API key
-    const apiKey = this.getAiKey();
-    if (!apiKey) return null;
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } })
-      });
-      const data = await res.json();
-      const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      return txt ? JSON.parse(txt) : null;
-    } catch (e) { return null; }
+    return null;
   },
 
   openWordleHelp() { document.getElementById("wordle-help-modal").classList.remove("hidden"); },
@@ -584,9 +630,9 @@ const App = {
           <div class="bento-body">
             <div>
               <h3>Gapiriş könikmasi (Muhadasa)</h3>
-              <p>A2–C1 darajalar, 100 ta harakatli savol, ovoz yoziş, qayta tinglaş va 4 mezonli AI nutq tahlili.</p>
+              <p>A2–C1 darajalar, harakatli savollar, ovoz yoziş, qayta tinglaş va 4 mezonli AI nutq tahlili.</p>
             </div>
-            <div class="bento-footer"><span>4 daraja • 100 savol</span><span>Boşlaş →</span></div>
+            <div class="bento-footer"><span>4 daraja • CEFR / At-Tanal</span><span>Boşlaş →</span></div>
           </div>
         </div>
 
@@ -754,10 +800,30 @@ const App = {
     mode: "practice",
     method: "audio",
     qIdx: 0,
+    decks: { A2: [], B1: [], B2: [], C1: [] },
     phase: "prep",
     secLeft: 60,
     elapsedSpeak: 0,
     transcript: ""
+  },
+
+  pickRandomSpeakingIdx(code) {
+    const lvl = window.SPEAKING_DATA[code];
+    const len = lvl?.questions?.length || 1;
+    if (!this.spState.decks) this.spState.decks = { A2: [], B1: [], B2: [], C1: [] };
+    let deck = this.spState.decks[code];
+    if (!Array.isArray(deck) || deck.length === 0) {
+      deck = Array.from({ length: len }, (_, i) => i);
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      if (len > 1 && deck[deck.length - 1] === this.spState.qIdx) {
+        [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1], deck[0]];
+      }
+      this.spState.decks[code] = deck;
+    }
+    return deck.pop();
   },
 
   speakArabicTTS(text) {
@@ -804,7 +870,7 @@ const App = {
           </div>
 
           <div style="text-align:center; font-size:13.5px; font-weight:800; color:var(--gold); letter-spacing:0.7px; margin:20px 0 8px;">
-            BOŞLAŞ UÇUN DARAJANGIZNI TANLANG (JAMI 100 TA SAVOL)
+            BOŞLAŞ UÇUN DARAJANGIZNI TANLANG
           </div>
 
           <div class="mh-level-grid">
@@ -821,8 +887,8 @@ const App = {
                     <p style="font-size:13.5px; color:var(--text-secondary);">${lv.desc}</p>
                   </div>
                   <div class="mh-level-foot">
-                    <span style="color:var(--text-muted);">25 ta savol</span>
-                    <span style="color:var(--emerald); font-weight:700;">${doneCnt} / 25 bajarildi</span>
+                    <span style="color:var(--text-muted);">Tasodifiy savollar</span>
+                    <span style="color:var(--emerald); font-weight:700;">${doneCnt} ta bajarildi</span>
                   </div>
                 </div>
               `;
@@ -858,7 +924,6 @@ const App = {
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <span class="tab-btn" style="cursor:default;">${modeNames[this.spState.mode]}</span>
           <span class="tab-btn active" style="cursor:default;">${lvl.code} • ${lvl.title}</span>
-          <span class="tab-btn" style="cursor:default;">${(this.spState.qIdx % 25) + 1} / 25</span>
         </div>
       </div>
 
@@ -866,7 +931,7 @@ const App = {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <span style="font-size:12.5px; font-weight:800; color:var(--gold);">ARABÇA SAVOL MATNI</span>
           <div style="display:flex; gap:8px;">
-            <button class="btn btn-sm btn-gold" onclick="App.speakArabicTTS(window.SPEAKING_DATA['${lvl.code}'].questions[${this.spState.qIdx % 25}].ar)">${ICONS.volume} Tinglaş</button>
+            <button class="btn btn-sm btn-gold" onclick="App.speakArabicTTS(window.SPEAKING_DATA['${lvl.code}'].questions[${this.spState.qIdx % lvl.questions.length}].ar)">${ICONS.volume} Tinglaş</button>
             <button class="btn btn-sm" onclick="App.nextSpQuestion()">${ICONS.refresh} Boşqa savol</button>
           </div>
         </div>
@@ -958,14 +1023,14 @@ const App = {
     const lvl = window.SPEAKING_DATA[code];
     this.spState.started = true;
     this.spState.level = code;
-    this.spState.qIdx = 0;
+    this.spState.qIdx = this.pickRandomSpeakingIdx(code);
     this.spState.phase = "prep";
     this.spState.secLeft = lvl.prepTime;
     this.spState.elapsedSpeak = 0;
     this.renderSpeaking(document.getElementById("view-container"));
     this.runPrepTimer();
     if (this.spState.mode === "strict") {
-      setTimeout(() => this.speakArabicTTS(lvl.questions[0].ar), 400);
+      setTimeout(() => this.speakArabicTTS(lvl.questions[this.spState.qIdx].ar), 400);
     }
   },
 
@@ -979,7 +1044,7 @@ const App = {
   nextSpQuestion() {
     this.clearTimers();
     const lvl = window.SPEAKING_DATA[this.spState.level];
-    this.spState.qIdx = (this.spState.qIdx + 1) % lvl.questions.length;
+    this.spState.qIdx = this.pickRandomSpeakingIdx(this.spState.level);
     this.spState.phase = "prep";
     this.spState.secLeft = lvl.prepTime;
     this.spState.elapsedSpeak = 0;
@@ -1128,7 +1193,7 @@ const App = {
 
     const prompt = `You are an expert CEFR/At-Tanal Arabic speaking examiner. Evaluate the student's Arabic response to the question "${q.ar}" at level ${lvl.code}. Return ONLY valid JSON with keys: overall (number 1-10), pronunciation (0-100), grammar (0-100), vocabulary (0-100), content (0-100), transcript (Arabic string of what student said), ideal (vocalized Arabic ideal answer for ${lvl.code}), tips (array of 2-3 short Uzbek advice strings).`;
     const parts = [{ text: prompt }];
-    if (base64Audio) parts.push({ inline_data: { mime_type: this.recordedMime.split(";")[0], data: base64Audio } });
+    if (base64Audio) { const cleanMime = (this.recordedMime || "audio/webm").split(";")[0].trim() || "audio/webm"; parts.push({ inlineData: { mimeType: cleanMime, data: base64Audio } }); }
     else if (this.spState.transcript) parts.push({ text: "Student answer: " + this.spState.transcript });
 
     let result = (base64Audio || this.spState.transcript) ? await this.callGeminiJSON(parts) : null;
@@ -1175,7 +1240,9 @@ const App = {
           </div>
         ` : ""}
 
-        ${isDemo ? `<div style="font-size:12px; color:var(--gold); margin-bottom:10px; display:flex; align-items:center; gap:6px;">${ICONS.info} Jonli AI baholaş uçun <button class="btn btn-sm btn-gold" style="min-height:28px; padding:3px 10px; font-size:12px; margin:0 4px;" onclick="App.openAiModal()">AI kalitini ulaş</button> tugmasini bosing.</div>` : ""}
+        ${isDemo ? (this.getAiKey() && this.lastAiError
+          ? `<div style="font-size:12.5px; color:#f87171; background:rgba(248,113,113,0.1); border:1px solid rgba(248,113,113,0.3); padding:8px 12px; border-radius:10px; margin-bottom:10px;"><b>AI xatosi:</b> ${this.lastAiError} <button class="btn btn-sm" style="min-height:26px; padding:2px 8px; font-size:11.5px; margin-left:6px;" onclick="App.openAiModal()">Kalitni tekşiriş</button></div>`
+          : `<div style="font-size:12px; color:var(--gold); margin-bottom:10px; display:flex; align-items:center; gap:6px;">${ICONS.info} Jonli AI baholaş uçun <button class="btn btn-sm btn-gold" style="min-height:28px; padding:3px 10px; font-size:12px; margin:0 4px;" onclick="App.openAiModal()">AI kalitini ulaş</button> tugmasini bosing.</div>`) : ""}
 
         <div class="rubric-grid">
           <div class="rubric-item"><div class="rubric-head"><span>Talaffuz va ravonlik</span><span>${result.pronunciation}%</span></div><div class="rubric-bar"><div class="rubric-fill" style="width:${result.pronunciation}%"></div></div></div>
@@ -1422,7 +1489,9 @@ const App = {
         ` : `
           <p style="font-size:14px; color:var(--text-secondary); line-height:1.7;">
             <b>Hajm:</b> ${words} ta söz yozildi (me’yor: ${target} söz).<br/>
-            <b>Eslatma:</b> Jonli imlo va uslubiy tekşiruv uçun <button class="btn btn-sm btn-gold" style="min-height:28px; padding:3px 10px; font-size:12px; margin:0 4px;" onclick="App.openAiModal()">AI kalitini ulaş</button> tugmasini bosing.
+            ${this.getAiKey() && this.lastAiError
+              ? `<span style="color:#f87171;"><b>AI xatosi:</b> ${this.lastAiError}</span> <button class="btn btn-sm" style="min-height:26px; padding:2px 8px; font-size:11.5px; margin-left:4px;" onclick="App.openAiModal()">Kalitni tekşiriş</button>`
+              : `<b>Eslatma:</b> Jonli imlo va uslubiy tekşiruv uçun <button class="btn btn-sm btn-gold" style="min-height:28px; padding:3px 10px; font-size:12px; margin:0 4px;" onclick="App.openAiModal()">AI kalitini ulaş</button> tugmasini bosing.`}
           </p>
         `}
       `;
